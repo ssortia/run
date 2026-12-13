@@ -12,15 +12,16 @@ class SignalSoundTest {
     }
 
     @Test
-    fun `финальный сигнал длиннее обычного`() {
-        assertTrue(soundDurationMs(Signal.FINISH) > soundDurationMs(Signal.INTERVAL))
+    fun `смена отрезка использует звук финального сигнала`() {
+        assertEquals(soundDurationMs(Signal.FINISH), soundDurationMs(Signal.INTERVAL))
     }
 
     @Test
     fun `длительность сигнала равна длительности его звука`() {
         assertEquals(950, soundDurationMs(Signal.COUNTDOWN))
         assertEquals(1220, soundDurationMs(Signal.START))
-        assertEquals(370, soundDurationMs(Signal.INTERVAL))
+        assertEquals(1240, soundDurationMs(Signal.INTERVAL))
+        assertEquals(370, soundDurationMs(Signal.SPLIT))
         assertEquals(1240, soundDurationMs(Signal.FINISH))
     }
 
@@ -28,7 +29,7 @@ class SignalSoundTest {
     fun `длительность с запасом для каждого сигнала`() {
         assertEquals(1250, soundWithTailMs(Signal.COUNTDOWN))
         assertEquals(1520, soundWithTailMs(Signal.START))
-        assertEquals(670, soundWithTailMs(Signal.INTERVAL))
+        assertEquals(1540, soundWithTailMs(Signal.INTERVAL))
         assertEquals(1540, soundWithTailMs(Signal.FINISH))
     }
 
@@ -68,6 +69,33 @@ class SignalSoundTest {
 
         assertFalse(shouldDuckAfterResume(workout, 150_000, duckMusic = true))
         assertFalse(shouldDuckAfterResume(workout, 151_000, duckMusic = true))
+    }
+
+    @Test
+    fun `музыка приглушается перед ближайшей допустимой промежуточной отметкой`() {
+        val workout = Workout(runSec = 120, walkSec = 60, rounds = 2)
+        assertEquals(2_000L, msToNextWorkoutSignal(workout, 58_000, 60))
+        assertEquals(1_000L, msToNextWorkoutSignal(workout, 59_000, 60))
+        assertTrue(shouldDuckAfterResume(workout, 59_000, duckMusic = true, splitIntervalSec = 60))
+        // На отметке 60 с до следующей допустимой отметки уже далеко, музыка не приглушается.
+        assertEquals(60_000L, msToNextWorkoutSignal(workout, 60_000, 60))
+        assertFalse(shouldDuckAfterResume(workout, 60_000, duckMusic = true, splitIntervalSec = 60))
+    }
+
+    @Test
+    fun `на шаге музыка приглушается перед границей без промежуточных отметок`() {
+        val workout = Workout(runSec = 120, walkSec = 90, rounds = 2)
+        assertEquals(45_000L, msToNextWorkoutSignal(workout, 165_000, 15))
+        assertFalse(shouldDuckAfterResume(workout, 165_000, duckMusic = true, splitIntervalSec = 15))
+    }
+
+    @Test
+    fun `музыка приглушается перед двумя сигналами финального отсчёта`() {
+        val workout = Workout(runSec = 120, walkSec = 0, rounds = 1)
+        assertEquals(1_000L, msToNextWorkoutSignal(workout, 117_000, 0))
+        assertEquals(0L, msToNextWorkoutSignal(workout, 118_000, 0))
+        assertTrue(shouldDuckAfterResume(workout, 117_000, duckMusic = true))
+        assertTrue(shouldDuckAfterResume(workout, 118_500, duckMusic = true))
     }
 
     @Test

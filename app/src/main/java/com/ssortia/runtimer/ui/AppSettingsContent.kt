@@ -41,10 +41,15 @@ import com.ssortia.runtimer.MIN_VOLUME_PERCENT
 import com.ssortia.runtimer.R
 import com.ssortia.runtimer.START_DELAY_OPTIONS_SEC
 import com.ssortia.runtimer.START_DELAY_SLIDER_STEPS
+import com.ssortia.runtimer.SPLIT_INTERVAL_OPTIONS_SEC
+import com.ssortia.runtimer.SPLIT_INTERVAL_SLIDER_STEPS
 import com.ssortia.runtimer.ThemeMode
 import com.ssortia.runtimer.VOLUME_SLIDER_STEPS
 import com.ssortia.runtimer.sliderToPercent
 import com.ssortia.runtimer.sliderToStartDelay
+import com.ssortia.runtimer.sliderToSplitInterval
+import com.ssortia.runtimer.splitIntervalLabel
+import com.ssortia.runtimer.splitIntervalToSlider
 import com.ssortia.runtimer.startDelayToSlider
 import com.ssortia.runtimer.volumeHint
 
@@ -68,6 +73,8 @@ fun AppSettingsContent(
     onDuckMusicChange: (Boolean) -> Unit,
     loadStartDelay: () -> Int,
     onStartDelayChange: (Int) -> Unit,
+    loadSplitInterval: () -> Int,
+    onSplitIntervalChange: (Int) -> Unit,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     workoutRunning: Boolean,
@@ -77,6 +84,7 @@ fun AppSettingsContent(
     var vibration by remember { mutableStateOf(loadVibration()) }
     var duckMusic by remember { mutableStateOf(loadDuckMusic()) }
     var startDelay by remember { mutableFloatStateOf(startDelayToSlider(loadStartDelay())) }
+    var splitInterval by remember { mutableFloatStateOf(splitIntervalToSlider(loadSplitInterval())) }
 
     Column(modifier = modifier.fillMaxSize()) {
         AppTopBar(title = stringResource(R.string.tab_settings))
@@ -123,6 +131,22 @@ fun AppSettingsContent(
                         duckMusic = it
                         onDuckMusicChange(it)
                     },
+                )
+                RowDivider()
+                SliderSettingRow(
+                    label = stringResource(R.string.setting_split_interval),
+                    value = splitIntervalLabel(
+                        sec = sliderToSplitInterval(splitInterval),
+                        none = stringResource(R.string.value_none),
+                        secondsFormat = stringResource(R.string.value_seconds),
+                        minutesFormat = stringResource(R.string.value_minutes),
+                        minutesAndSecondsFormat = stringResource(R.string.value_minutes_seconds),
+                    ),
+                    sliderValue = splitInterval,
+                    onSliderValueChange = { splitInterval = it },
+                    valueRange = 0f..SPLIT_INTERVAL_OPTIONS_SEC.lastIndex.toFloat(),
+                    steps = SPLIT_INTERVAL_SLIDER_STEPS,
+                    onValueChangeFinished = { onSplitIntervalChange(sliderToSplitInterval(splitInterval)) },
                 )
             }
             if (workoutRunning) NextWorkoutHint()

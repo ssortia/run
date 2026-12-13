@@ -30,6 +30,63 @@ class WorkoutStateTest {
     }
 
     @Test
+    fun `промежуточная отметка даёт SPLIT только внутри бега`() {
+        val longWorkout = Workout(runSec = 120, walkSec = 120, rounds = 2)
+        val previousRun = tickAt(longWorkout, 59_750, 0, splitIntervalSec = 60).state.position.remainingMs
+        assertEquals(Signal.SPLIT, tickAt(longWorkout, 60_000, 0, previousRemainingMs = previousRun, splitIntervalSec = 60).signal)
+        val previousWalk = tickAt(longWorkout, 179_750, 1, splitIntervalSec = 60).state.position.remainingMs
+        assertNull(tickAt(longWorkout, 180_000, 1, previousRemainingMs = previousWalk, splitIntervalSec = 60).signal)
+    }
+
+    @Test
+    fun `один опоздавший тик выдаёт максимум один SPLIT, а граница важнее`() {
+        val longWorkout = Workout(runSec = 300, walkSec = 120, rounds = 2)
+        val previous = tickAt(longWorkout, 10_000, 0, splitIntervalSec = 60).state.position.remainingMs
+        assertEquals(Signal.SPLIT, tickAt(longWorkout, 185_000, 0, previousRemainingMs = previous, splitIntervalSec = 60).signal)
+        assertEquals(Signal.INTERVAL, tickAt(longWorkout, 300_000, 0, previousRemainingMs = 60_000, splitIntervalSec = 60).signal)
+    }
+
+    @Test
+    fun `нет сигнала на первом шаге на паузе или если до конца меньше трёх секунд`() {
+        val longWorkout = Workout(runSec = 120, walkSec = 0, rounds = 1)
+        assertNull(tickAt(longWorkout, 60_000, 0, splitIntervalSec = 60).signal)
+        assertNull(tickAt(longWorkout, 60_000, 0, previousRemainingMs = 60_250, splitIntervalSec = 60, paused = true).signal)
+        assertEquals(Signal.SPLIT, tickAt(longWorkout, 117_000, 0, previousRemainingMs = 60_250, splitIntervalSec = 30).signal)
+        assertNull(tickAt(longWorkout, 117_001, 0, previousRemainingMs = 60_250, splitIntervalSec = 30).signal)
+        assertNull(tickAt(longWorkout, 60_000, 0, previousRemainingMs = 60_250).signal)
+    }
+
+    @Test
+    fun `перед финалом звучит отсчёт за две и одну секунду, затем FINISH`() {
+        val shortWorkout = Workout(runSec = 10, walkSec = 0, rounds = 1)
+        val first = tickAt(shortWorkout, 7_750, 0)
+        assertNull(first.signal)
+        val twoSeconds = tickAt(
+            shortWorkout, 8_000, 0,
+            previousRemainingMs = first.state.position.remainingMs,
+            previousWorkoutRemainingMs = 2_250,
+        )
+        assertEquals(Signal.COUNTDOWN, twoSeconds.signal)
+        val oneSecond = tickAt(
+            shortWorkout, 9_000, 0,
+            previousRemainingMs = twoSeconds.state.position.remainingMs,
+            previousWorkoutRemainingMs = 2_000,
+        )
+        assertEquals(Signal.COUNTDOWN, oneSecond.signal)
+        val finish = tickAt(shortWorkout, 10_000, 0, previousWorkoutRemainingMs = 1_000)
+        assertEquals(Signal.FINISH, finish.signal)
+    }
+
+    @Test
+    fun `финальный отсчёт не догоняется после паузы`() {
+        val shortWorkout = Workout(runSec = 10, walkSec = 0, rounds = 1)
+        val paused = tickAt(shortWorkout, 8_000, 0, paused = true, previousWorkoutRemainingMs = 2_250)
+        assertNull(paused.signal)
+        val resumed = tickAt(shortWorkout, 8_001, 0, previousWorkoutRemainingMs = 2_000)
+        assertNull(resumed.signal)
+    }
+
+    @Test
     fun `конец тренировки даёт финальный сигнал`() {
         assertEquals(Signal.FINISH, signalFor(1, null))
     }
@@ -276,35 +333,47 @@ class WorkoutStateTest {
     private fun simulate(workout: Workout, vararg stepsMs: Long): List<WorkoutTick> {
         val ticks = mutableListOf<WorkoutTick>()
         var previousIndex: Int? = null
+        var previousRemaining: Long? = null
+        var previousWorkoutRemaining: Long? = null
         var elapsed = 0L
         var step = 0
 
         while (true) {
-            val tick = tickAt(workout, elapsed, previousIndex)
+            val tick = tickAt(
+                workout,
+                elapsed,
+                previousIndex,
+                previousRemainingMs = previousRemaining,
+                previousWorkoutRemainingMs = previousWorkoutRemaining,
+            )
             ticks += tick
             if (tick.finished) return ticks
             previousIndex = tick.state.position.index
+            previousRemaining = tick.state.position.remainingMs
+            previousWorkoutRemaining = workout.totalMs - elapsed
             elapsed += stepsMs[step++ % stepsMs.size]
         }
     }
 
-    private val twoIntervalsAndFinish = listOf(Signal.INTERVAL, Signal.INTERVAL, Signal.FINISH)
+    private val intervalAndFinalCountdowns = listOf(
+        Signal.INTERVAL, Signal.INTERVAL, Signal.COUNTDOWN, Signal.COUNTDOWN, Signal.FINISH,
+    )
 
     @Test
-    fun `цикл с шагом 250 мс даёт два обычных сигнала и один финальный`() {
-        assertEquals(twoIntervalsAndFinish, simulate(workout, 250).mapNotNull { it.signal })
+    fun `цикл с шагом 250 мс даёт сигналы смены, финальный отсчёт и финал`() {
+        assertEquals(intervalAndFinalCountdowns, simulate(workout, 250).mapNotNull { it.signal })
     }
 
     @Test
     fun `шаги не попадают на границы отрезков, а сигналы те же`() {
-        assertEquals(twoIntervalsAndFinish, simulate(workout, 253).mapNotNull { it.signal })
+        assertEquals(intervalAndFinalCountdowns, simulate(workout, 253).mapNotNull { it.signal })
     }
 
     @Test
     fun `неровные шаги дают те же сигналы`() {
         val ticks = simulate(workout, 137, 251, 499, 73, 1_210)
 
-        assertEquals(twoIntervalsAndFinish, ticks.mapNotNull { it.signal })
+        assertEquals(intervalAndFinalCountdowns, ticks.mapNotNull { it.signal })
     }
 
     @Test
@@ -363,7 +432,7 @@ class WorkoutStateTest {
     fun `при одном повторе звучит только финальный сигнал и показан бег с нулём`() {
         val ticks = simulate(Workout(runSec = 3, walkSec = 2, rounds = 1), 250)
 
-        assertEquals(listOf(Signal.FINISH), ticks.mapNotNull { it.signal })
+        assertEquals(listOf(Signal.COUNTDOWN, Signal.COUNTDOWN, Signal.FINISH), ticks.mapNotNull { it.signal })
         assertEquals(
             Position(index = 0, isRun = true, round = 1, remainingMs = 0),
             ticks.last().state.position,
@@ -376,7 +445,7 @@ class WorkoutStateTest {
     fun `один повтор без шага даёт только финальный сигнал`() {
         val ticks = simulate(Workout(runSec = 3, walkSec = 0, rounds = 1), 250)
 
-        assertEquals(listOf(Signal.FINISH), ticks.mapNotNull { it.signal })
+        assertEquals(listOf(Signal.COUNTDOWN, Signal.COUNTDOWN, Signal.FINISH), ticks.mapNotNull { it.signal })
         assertTrue(ticks.all { it.state.position.isRun })
         assertEquals(
             Position(index = 0, isRun = true, round = 1, remainingMs = 0),

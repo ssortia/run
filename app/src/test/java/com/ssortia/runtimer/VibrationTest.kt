@@ -33,6 +33,7 @@ class VibrationTest {
     @Test
     fun `сигналы различаются паттерном`() {
         assertFalse(vibrationFor(Signal.FINISH).contentEquals(vibrationFor(Signal.INTERVAL)))
+        assertFalse(vibrationFor(Signal.SPLIT).contentEquals(vibrationFor(Signal.INTERVAL)))
         assertFalse(vibrationFor(Signal.START).contentEquals(vibrationFor(Signal.INTERVAL)))
         assertFalse(vibrationFor(Signal.START).contentEquals(vibrationFor(Signal.FINISH)))
         assertFalse(vibrationFor(Signal.COUNTDOWN).contentEquals(vibrationFor(Signal.START)))
@@ -56,7 +57,8 @@ class VibrationTest {
     fun `длительности паттернов`() {
         assertEquals(150L, vibrationDurationMs(Signal.COUNTDOWN))
         assertEquals(600L, vibrationDurationMs(Signal.START))
-        assertEquals(400L, vibrationDurationMs(Signal.INTERVAL))
+        assertEquals(600L, vibrationDurationMs(Signal.INTERVAL))
+        assertEquals(400L, vibrationDurationMs(Signal.SPLIT))
         assertEquals(1600L, vibrationDurationMs(Signal.FINISH))
     }
 
@@ -66,13 +68,14 @@ class VibrationTest {
     }
 
     @Test
-    fun `отсчёт, старт и смена отрезка один импульс, финал три`() {
+    fun `отсчёт, старт и промежуточный один импульс, смена два, финал три`() {
         // Импульсы стоят на нечётных местах паттерна
         fun pulses(signal: Signal) = vibrationFor(signal).size / 2
 
         assertEquals(1, pulses(Signal.COUNTDOWN))
         assertEquals(1, pulses(Signal.START))
-        assertEquals(1, pulses(Signal.INTERVAL))
+        assertEquals(1, pulses(Signal.SPLIT))
+        assertEquals(2, pulses(Signal.INTERVAL))
         assertEquals(3, pulses(Signal.FINISH))
     }
 

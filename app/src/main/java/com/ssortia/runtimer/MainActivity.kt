@@ -174,6 +174,7 @@ class MainActivity : ComponentActivity() {
                     loadVibration = store::loadVibration,
                     loadDuckMusic = store::loadDuckMusic,
                     loadStartDelay = store::loadStartDelaySec,
+                    loadSplitInterval = store::loadSplitIntervalSec,
                     runs = runs,
                     showBackgroundWarning = !ignoringBatteryOptimizations,
                     onStart = { settings ->
@@ -192,6 +193,7 @@ class MainActivity : ComponentActivity() {
                     onVibrationChange = store::saveVibration,
                     onDuckMusicChange = store::saveDuckMusic,
                     onStartDelayChange = store::saveStartDelaySec,
+                    onSplitIntervalChange = store::saveSplitIntervalSec,
                     themeMode = themeMode,
                     onThemeModeChange = { mode ->
                         store.saveThemeMode(mode)
@@ -225,10 +227,10 @@ class MainActivity : ComponentActivity() {
         if (audioManager.isMediaMuted()) {
             Toast.makeText(this, R.string.warning_muted, Toast.LENGTH_SHORT).show()
         }
-        // Готовится только INTERVAL: дорожки создаются в главном потоке
-        val beeper = Beeper(audioManager, resources, percent, store.loadDuckMusic(), setOf(Signal.INTERVAL))
+        // Пробный сигнал остаётся одиночным, как промежуточный сигнал
+        val beeper = Beeper(audioManager, resources, percent, store.loadDuckMusic(), setOf(Signal.SPLIT))
         if (!beeper.isReady) Log.w(TAG, "Пробный сигнал не подготовлен")
-        beeper.play(Signal.INTERVAL)
+        beeper.play(Signal.SPLIT)
         previewBeeper = beeper
     }
 

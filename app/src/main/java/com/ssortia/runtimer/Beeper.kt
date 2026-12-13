@@ -162,12 +162,13 @@ class Beeper(
         return null
     }
 
-    // Старт звучит так же, как смена отрезка
+    // Смена отрезка и завершение тренировки используют один звук
     @RawRes
     private fun soundOf(signal: Signal): Int = when (signal) {
         Signal.COUNTDOWN -> R.raw.signal_countdown
         Signal.START -> R.raw.signal_start
-        Signal.INTERVAL -> R.raw.signal_interval
+        Signal.SPLIT -> R.raw.signal_interval
+        Signal.INTERVAL -> R.raw.signal_finish
         Signal.FINISH -> R.raw.signal_finish
     }
 

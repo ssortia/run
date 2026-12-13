@@ -51,6 +51,7 @@ class WorkoutService : Service() {
     private var soundOn = true
     // «Приглушать музыку»: поле, потому что её читает и handlePauseAction
     private var duckMusic = DEFAULT_DUCK_MUSIC
+    private var splitIntervalSec = DEFAULT_SPLIT_INTERVAL_SEC
     // Создаётся после отсчёта, команда паузы может прийти раньше
     private var clock: WorkoutClock? = null
     // Для записи в истории. Оба заполнены, если clock не null: workout при старте,
@@ -126,7 +127,7 @@ class WorkoutService : Service() {
                 wakeLock.acquire(wakeLockTimeoutMs(clock.remainingAt(now), delayMs = 0))
                 // На следующем шаге цикла приглушать было бы уже поздно
                 val elapsedMs = clock.elapsedAt(now)
-                if (shouldDuckAfterResume(workout, elapsedMs, duckMusic = duckMusic)) beeper?.duck()
+                if (shouldDuckAfterResume(workout, elapsedMs, duckMusic = duckMusic, splitIntervalSec = splitIntervalSec)) beeper?.duck()
             }
         }
     }
@@ -169,6 +170,7 @@ class WorkoutService : Service() {
         val delayMs = settings.loadStartDelaySec() * 1000L
         wakeLock.acquire(wakeLockTimeoutMs(workout.totalMs, delayMs))
         duckMusic = settings.loadDuckMusic()
+        splitIntervalSec = settings.loadSplitIntervalSec()
         val volume = settings.loadSignalVolume()
         soundOn = isSoundOn(volume)
         // При нулевой громкости Beeper не нужен: иначе он брал бы аудиофокус и приглушал музыку
@@ -196,6 +198,8 @@ class WorkoutService : Service() {
         // Создаётся после отсчёта: до старта прошедшее время было бы отрицательным
         val clock = WorkoutClock(workout.totalMs, startedAt).also { this.clock = it }
         var previousIndex: Int? = null
+        var previousRemainingMs: Long? = null
+        var previousWorkoutRemainingMs: Long? = null
 
         while (true) {
             val elapsedMs = clock.elapsedAt(SystemClock.elapsedRealtime())
@@ -206,6 +210,9 @@ class WorkoutService : Service() {
                 soundFailed = soundFailed,
                 soundMuted = soundMutedWarning(soundOn, audioManager.isMediaMuted()),
                 paused = clock.isPaused,
+                previousRemainingMs = previousRemainingMs,
+                splitIntervalSec = splitIntervalSec,
+                previousWorkoutRemainingMs = previousWorkoutRemainingMs,
             )
             _state.value = tick.state
             showNotification(textFor(tick.state))
@@ -215,14 +222,16 @@ class WorkoutService : Service() {
                 buzzer?.play(it)
             }
             if (tick.finished) break
-            // Каждый отрезок кончается сигналом: смена отрезка или финал
-            val remainingMs = tick.state.position.remainingMs
+            val remainingMs = msToNextWorkoutSignal(workout, elapsedMs, splitIntervalSec)
+                ?: tick.state.position.remainingMs
             if (shouldDuck(remainingMs, duckMusic = duckMusic, paused = clock.isPaused)) {
                 beeper?.duck()
             } else {
                 beeper?.stopDucking()
             }
             previousIndex = tick.state.position.index
+            previousRemainingMs = tick.state.position.remainingMs
+            previousWorkoutRemainingMs = workout.totalMs - elapsedMs
             delay(TICK_MS)
         }
 

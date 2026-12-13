@@ -62,6 +62,28 @@ class SettingsStoreTest {
     }
 
     @Test
+    fun `интервал промежуточных сигналов по умолчанию выключен`() {
+        assertEquals(0, store.loadSplitIntervalSec())
+    }
+
+    @Test
+    fun `интервал 10 минут сохраняется отдельно`() {
+        store.saveSplitIntervalSec(600)
+        assertEquals(600, store.loadSplitIntervalSec())
+        assertEquals(WorkoutSettings(), store.load())
+    }
+
+    @Test
+    fun `интервал при чтении и записи приводится к ближайшему из списка`() {
+        store.saveSplitIntervalSec(599)
+        assertEquals(600, prefs.values["split_interval_sec"])
+        prefs.values["split_interval_sec"] = 301
+        assertEquals(300, store.loadSplitIntervalSec())
+        prefs.values["split_interval_sec"] = 450
+        assertEquals(300, store.loadSplitIntervalSec())
+    }
+
+    @Test
     fun `сохранённая задержка читается обратно`() {
         store.saveStartDelaySec(20)
 

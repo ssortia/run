@@ -55,6 +55,13 @@ class SettingsStore(private val prefs: SharedPreferences) {
             .apply()
     }
 
+    fun loadSplitIntervalSec(): Int =
+        snapSplitInterval(prefs.getInt(KEY_SPLIT_INTERVAL_SEC, DEFAULT_SPLIT_INTERVAL_SEC))
+
+    fun saveSplitIntervalSec(sec: Int) {
+        prefs.edit().putInt(KEY_SPLIT_INTERVAL_SEC, snapSplitInterval(sec)).apply()
+    }
+
     /** Вибрация хранится отдельно от тренировки и по умолчанию включена. */
     fun loadVibration(): Boolean = prefs.getBoolean(KEY_VIBRATION, DEFAULT_VIBRATION)
 
@@ -90,6 +97,7 @@ class SettingsStore(private val prefs: SharedPreferences) {
         const val KEY_WALK_SEC = "walk_sec"
         const val KEY_ROUNDS = "rounds"
         const val KEY_START_DELAY_SEC = "start_delay_sec"
+        const val KEY_SPLIT_INTERVAL_SEC = "split_interval_sec"
         const val KEY_SIGNAL_VOLUME = "signal_volume"
         const val KEY_VIBRATION = "vibration"
         const val KEY_THEME_MODE = "theme_mode"

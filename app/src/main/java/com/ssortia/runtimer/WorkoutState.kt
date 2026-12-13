@@ -32,8 +32,8 @@ sealed interface WorkoutState {
     ) : WorkoutState
 }
 
-/** `COUNTDOWN` звучит за 2 и за 1 с до старта, `START` в момент старта. */
-enum class Signal { COUNTDOWN, START, INTERVAL, FINISH }
+/** `COUNTDOWN` звучит за 2 и 1 с до старта и финала, `START` — в момент старта. */
+enum class Signal { COUNTDOWN, START, SPLIT, INTERVAL, FINISH }
 
 /** Остатки до старта, на которых звучит `COUNTDOWN`, по убыванию. */
 val COUNTDOWN_SIGNALS_AT_MS = listOf(2_000L, 1_000L)
@@ -102,9 +102,13 @@ fun tickAt(
     soundFailed: Boolean = false,
     soundMuted: Boolean = false,
     paused: Boolean = false,
+    previousRemainingMs: Long? = null,
+    splitIntervalSec: Int = DEFAULT_SPLIT_INTERVAL_SEC,
+    previousWorkoutRemainingMs: Long? = null,
 ): WorkoutTick {
     val position = workout.at(elapsedMs)
     val shown = position ?: checkNotNull(workout.at(workout.totalMs - 1)).copy(remainingMs = 0)
+    val workoutRemainingMs = workout.totalMs - elapsedMs
     return WorkoutTick(
         state = WorkoutState.Active(
             position = shown,
@@ -114,10 +118,41 @@ fun tickAt(
             soundMuted = soundMuted,
             paused = paused,
         ),
-        signal = signalFor(previousIndex, position),
+        signal = signalFor(previousIndex, position) ?: when {
+            paused -> null
+            countdownSignalCrossed(previousWorkoutRemainingMs, workoutRemainingMs) -> Signal.COUNTDOWN
+            splitSignalCrossed(workout, position, previousRemainingMs, splitIntervalSec) -> Signal.SPLIT
+            else -> null
+        },
         finished = position == null,
     )
 }
+
+/** Промежуточные сигналы финального отсчёта — на тех же отметках, что и перед стартом. */
+fun countdownSignalCrossed(previousRemainingMs: Long?, remainingMs: Long): Boolean =
+    previousRemainingMs != null && COUNTDOWN_SIGNALS_AT_MS.any {
+        it < previousRemainingMs && it >= remainingMs
+    }
+
+/** Есть ли пересечённая отметка внутри текущего отрезка; несколько отметок за тик дают один сигнал. */
+fun splitSignalCrossed(
+    workout: Workout,
+    position: Position?,
+    previousRemainingMs: Long?,
+    splitIntervalSec: Int,
+): Boolean {
+    if (position == null || !position.isRun || splitIntervalSec <= 0 || previousRemainingMs == null ||
+        previousRemainingMs <= position.remainingMs || position.remainingMs < SPLIT_MIN_REMAINING_MS
+    ) return false
+    val durationMs = (if (position.isRun) workout.runSec else workout.walkSec) * 1_000L
+    val intervalMs = splitIntervalSec * 1_000L
+    val previousElapsed = durationMs - previousRemainingMs
+    val elapsed = durationMs - position.remainingMs
+    val nextMark = (previousElapsed / intervalMs + 1) * intervalMs
+    return nextMark <= elapsed
+}
+
+const val SPLIT_MIN_REMAINING_MS = 3_000L
 
 /**
  * Решает, какой сигнал подать на текущем шаге цикла.

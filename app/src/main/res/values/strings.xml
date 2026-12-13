@@ -25,9 +25,13 @@
     <string name="setting_duck_music">Приглушать музыку</string>
     <string name="setting_volume">Громкость</string>
     <string name="setting_start_delay">Задержка старта</string>
+    <string name="setting_split_interval">Промежуточные сигналы</string>
     <string name="setting_value_description">%1$s, %2$s</string>
     <string name="value_percent">%1$d%%</string>
     <string name="value_seconds">%1$d с</string>
+    <string name="value_minutes">%1$d мин</string>
+    <string name="value_minutes_seconds">%1$d мин %2$d с</string>
+    <string name="value_none">нет</string>
     <string name="group_signals">Сигналы</string>
     <string name="group_workout">Тренировка</string>
     <string name="group_appearance">Оформление</string>

@@ -19,7 +19,12 @@ class SignalFilesTest {
     private fun durationMs(pcm: ShortArray): Long = pcm.size * 1000L / SAMPLE_RATE_HZ
 
     @Test
-    fun `длительность звука смены отрезка совпадает с константой`() {
+    fun `смена отрезка использует звук финала`() {
+        assertEquals(FINISH_SOUND_MS, durationMs(read("signal_finish")))
+    }
+
+    @Test
+    fun `промежуточный сигнал использует прежний звук смены`() {
         assertEquals(INTERVAL_SOUND_MS, durationMs(read("signal_interval")))
     }
 

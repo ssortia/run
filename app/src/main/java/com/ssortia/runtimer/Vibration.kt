@@ -12,7 +12,8 @@ const val DEFAULT_VIBRATION = true
 fun vibrationFor(signal: Signal): LongArray = when (signal) {
     Signal.COUNTDOWN -> longArrayOf(0, 150)
     Signal.START -> longArrayOf(0, 600)
-    Signal.INTERVAL -> longArrayOf(0, 400)
+    Signal.SPLIT -> longArrayOf(0, 400)
+    Signal.INTERVAL -> longArrayOf(0, 250, 100, 250)
     Signal.FINISH -> longArrayOf(0, 300, 100, 300, 100, 800)
 }
 

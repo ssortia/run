@@ -18,6 +18,25 @@ const val START_SOUND_MS = 1220L
 const val INTERVAL_SOUND_MS = 370L
 const val FINISH_SOUND_MS = 1240L
 
+/** Время до ближайшей отметки-сигнала: промежуточной, границы отрезка или финального отсчёта. */
+fun msToNextWorkoutSignal(workout: Workout, elapsedMs: Long, splitIntervalSec: Int): Long? {
+    val position = workout.at(elapsedMs) ?: return null
+    val remainingWorkoutMs = workout.totalMs - elapsedMs
+    val isFinalRun = position.isRun && position.index == (workout.rounds - 1) * 2
+    if (isFinalRun && remainingWorkoutMs <= 3_000L) {
+        return msToNextCountdownSignal(remainingWorkoutMs)
+    }
+    if (!position.isRun) return position.remainingMs
+    if (splitIntervalSec <= 0) return position.remainingMs
+    val durationMs = (if (position.isRun) workout.runSec else workout.walkSec) * 1_000L
+    val intervalMs = splitIntervalSec * 1_000L
+    val elapsedInSegment = durationMs - position.remainingMs
+    val nextSplit = (elapsedInSegment / intervalMs + 1) * intervalMs
+    return if (nextSplit <= durationMs - SPLIT_MIN_REMAINING_MS) {
+        minOf(position.remainingMs, nextSplit - elapsedInSegment)
+    } else position.remainingMs
+}
+
 /**
  * Пора ли приглушать музыку: до ближайшего сигнала осталось не больше [DUCK_AHEAD_MS].
  * На паузе время стоит, и музыка должна звучать в полную громкость. При выключенной [duckMusic]
@@ -31,14 +50,21 @@ fun shouldDuck(msToSignal: Long, duckMusic: Boolean, paused: Boolean = false): B
  * осталось не больше [DUCK_AHEAD_MS]. Цикл сервиса проверил бы это только на следующем шаге.
  * После конца тренировки сигналов больше нет. При выключенной настройке [duckMusic] всегда `false`.
  */
-fun shouldDuckAfterResume(workout: Workout, elapsedMs: Long, duckMusic: Boolean): Boolean =
-    workout.at(elapsedMs)?.let { shouldDuck(it.remainingMs, duckMusic = duckMusic) } ?: false
+fun shouldDuckAfterResume(
+    workout: Workout,
+    elapsedMs: Long,
+    duckMusic: Boolean,
+    splitIntervalSec: Int = DEFAULT_SPLIT_INTERVAL_SEC,
+): Boolean =
+    msToNextWorkoutSignal(workout, elapsedMs, splitIntervalSec)
+        ?.let { shouldDuck(it, duckMusic = duckMusic) } ?: false
 
-/** Длительность звука сигнала. У каждого сигнала свой звук. */
+/** Длительность звука; `INTERVAL` и `FINISH` используют один WAV. */
 fun soundDurationMs(signal: Signal): Long = when (signal) {
     Signal.COUNTDOWN -> COUNTDOWN_SOUND_MS
     Signal.START -> START_SOUND_MS
-    Signal.INTERVAL -> INTERVAL_SOUND_MS
+    Signal.SPLIT -> INTERVAL_SOUND_MS
+    Signal.INTERVAL -> FINISH_SOUND_MS
     Signal.FINISH -> FINISH_SOUND_MS
 }
 
