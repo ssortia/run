@@ -42,7 +42,7 @@ class WorkoutSummaryTest {
 
     @Test
     fun `при одном повторе шага нет`() {
-        assertEquals("1 отр. · бег 30 мин", summary(week(10))?.text)
+        assertEquals("1 отр. · бег 30 мин", summary(week(12))?.text)
         assertEquals("1 отр. · бег 5 мин", summary(Workout(runSec = 300, walkSec = 120, rounds = 1)))
     }
 
@@ -68,7 +68,7 @@ class WorkoutSummaryTest {
     @Test
     fun `время итога равно длительности тренировки`() {
         assertEquals("22:00", summary(week(2))?.time)
-        assertEquals("30:00", summary(week(10))?.time)
+        assertEquals("30:00", summary(week(12))?.time)
     }
 
     @Test
@@ -81,7 +81,7 @@ class WorkoutSummaryTest {
 
     @Test
     fun `описание для TalkBack при одном повторе`() {
-        assertEquals("Вся тренировка, 30:00, 1 отр., бег 30 мин", summary(week(10))?.description("Вся тренировка"))
+        assertEquals("Вся тренировка, 30:00, 1 отр., бег 30 мин", summary(week(12))?.description("Вся тренировка"))
     }
 
     @Test

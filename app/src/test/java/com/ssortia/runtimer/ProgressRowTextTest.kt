@@ -101,12 +101,12 @@ class ProgressRowTextTest {
 
     @Test
     fun `параметры и дата прежние`() {
-        val row = row(week = 5, completedRuns = 3, lastCompletedAtMs = ms("2026-10-20T07:30:00Z"))
+        val row = row(week = 6, completedRuns = 3, lastCompletedAtMs = ms("2026-10-20T07:30:00Z"))
 
         assertEquals("Бег 7:00 · Шаг 2:00 · ×3", row.details)
         assertEquals("3 раз", row.runs)
         assertEquals("20 октября", row.date)
-        assertEquals("Бег 30:00 · ×1", row(week = 10, completedRuns = 4, lastCompletedAtMs = 0L).details)
+        assertEquals("Бег 30:00 · ×1", row(week = 12, completedRuns = 4, lastCompletedAtMs = 0L).details)
     }
 
     @Test
@@ -172,17 +172,17 @@ class ProgressRowTextTest {
 
     @Test
     fun `описание недели впереди с пробежками`() {
-        val row = row(week = 6, completedRuns = 2, lastCompletedAtMs = ms("2026-10-29T07:30:00Z"))
+        val row = row(week = 7, completedRuns = 2, lastCompletedAtMs = ms("2026-10-29T07:30:00Z"))
 
-        assertEquals("Неделя 6, Бег 8:00 · Шаг 2:00 · ×3, пробежек 2 из 4, последняя 29 октября", row.description)
+        assertEquals("Неделя 7, Бег 8:00 · Шаг 2:00 · ×3, пробежек 2 из 4, последняя 29 октября", row.description)
         assertEquals("2 раз", row.runs)
     }
 
     @Test
     fun `описание пройденной не текущей недели ровно с четырьмя пробежками`() {
-        val row = row(week = 5, completedRuns = 4, lastCompletedAtMs = ms("2026-10-20T07:30:00Z"))
+        val row = row(week = 6, completedRuns = 4, lastCompletedAtMs = ms("2026-10-20T07:30:00Z"))
 
-        assertEquals("Неделя 5, Бег 7:00 · Шаг 2:00 · ×3, пройдена, 4 раз, последняя 20 октября", row.description)
+        assertEquals("Неделя 6, Бег 7:00 · Шаг 2:00 · ×3, пройдена, 4 раз, последняя 20 октября", row.description)
         assertNull(row.status)
     }
 
@@ -205,7 +205,7 @@ class ProgressRowTextTest {
         }
 
         assertEquals(
-            listOf(null, null, "Пробежек 2 из 4", null, null, null, null, null, null, null),
+            listOf(null, null, "Пробежек 2 из 4", null, null, null, null, null, null, null, null, null),
             rows.map { it.status },
         )
         assertEquals("Неделя 1, Бег 1:00 · Шаг 2:00 · ×7, пробежек нет", rows[0].description)

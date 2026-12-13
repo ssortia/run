@@ -20,15 +20,16 @@ class PresetRowTextTest {
     }
 
     @Test
-    fun `неделя 10 без шага`() {
-        assertEquals("Бег 30:00 · ×1", row(10).details)
-        assertEquals("30 мин", row(10).total)
+    fun `неделя 12 без шага`() {
+        assertEquals("Бег 30:00 · ×1", row(12).details)
+        assertEquals("30 мин", row(12).total)
     }
 
     @Test
     fun `общее время без последнего шага`() {
         assertEquals("23 мин", row(3).total)
         assertEquals("28 мин", row(7).total)
+        assertEquals("26 мин", row(8).total)
     }
 
     @Test

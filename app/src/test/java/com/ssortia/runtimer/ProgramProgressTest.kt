@@ -28,12 +28,14 @@ class ProgramProgressTest {
         2 to Triple(120, 120, 6),
         3 to Triple(180, 120, 5),
         4 to Triple(270, 120, 4),
-        5 to Triple(420, 120, 3),
-        6 to Triple(480, 120, 3),
-        7 to Triple(780, 120, 2),
-        8 to Triple(840, 120, 2),
-        9 to Triple(900, 60, 2),
-        10 to Triple(1800, 0, 1),
+        5 to Triple(360, 120, 3),
+        6 to Triple(420, 120, 3),
+        7 to Triple(480, 120, 3),
+        8 to Triple(720, 120, 2),
+        9 to Triple(780, 120, 2),
+        10 to Triple(840, 120, 2),
+        11 to Triple(900, 60, 2),
+        12 to Triple(1800, 0, 1),
     )
 
     private fun weekRecord(week: Int, startedAtMs: Long = 0L, completed: Boolean = true): RunRecord {
@@ -44,9 +46,9 @@ class ProgramProgressTest {
     private fun List<WeekProgress>.week(week: Int) = first { it.week == week }
 
     @Test
-    fun `пустая история даёт 10 недель без пробежек`() {
+    fun `пустая история даёт 12 недель без пробежек`() {
         val progress = programProgress(emptyList())
-        assertEquals((1..10).toList(), progress.map { it.week })
+        assertEquals((1..12).toList(), progress.map { it.week })
         progress.forEach {
             assertEquals(0, it.completedRuns)
             assertNull(it.lastCompletedAtMs)
@@ -107,7 +109,7 @@ class ProgramProgressTest {
     fun `пройденные недели не по порядку`() {
         val progress = programProgress(List(4) { weekRecord(1) } + List(4) { weekRecord(3) })
         assertEquals(listOf(1, 3), progress.filter { it.passed }.map { it.week })
-        assertEquals(listOf(4, 0, 4, 0, 0, 0, 0, 0, 0, 0), progress.map { it.completedRuns })
+        assertEquals(listOf(4, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0), progress.map { it.completedRuns })
         assertNull(progress.week(2).lastCompletedAtMs)
     }
 
@@ -128,29 +130,41 @@ class ProgramProgressTest {
     }
 
     @Test
-    fun `пробежки по прежним параметрам недель 5–8 засчитываются своей неделе`() {
-        assertEquals(5, presetWeekOf(record(runSec = 420, walkSec = 90, rounds = 3)))
-        assertEquals(6, presetWeekOf(record(runSec = 480, walkSec = 90, rounds = 3)))
-        assertEquals(7, presetWeekOf(record(runSec = 780, walkSec = 60, rounds = 2)))
-        assertEquals(8, presetWeekOf(record(runSec = 840, walkSec = 60, rounds = 2)))
+    fun `пробежки по прежним параметрам недель 6–10 засчитываются своим неделям`() {
+        assertEquals(6, presetWeekOf(record(runSec = 420, walkSec = 90, rounds = 3)))
+        assertEquals(7, presetWeekOf(record(runSec = 480, walkSec = 90, rounds = 3)))
+        assertEquals(9, presetWeekOf(record(runSec = 780, walkSec = 60, rounds = 2)))
+        assertEquals(10, presetWeekOf(record(runSec = 840, walkSec = 60, rounds = 2)))
     }
 
     @Test
     fun `прежние и новые пробежки недели считаются вместе`() {
         val runs = List(2) { record(runSec = 420, walkSec = 90, rounds = 3, startedAtMs = 100L + it) } +
-            List(2) { weekRecord(5, startedAtMs = 200L + it) }
+            List(2) { weekRecord(6, startedAtMs = 200L + it) }
 
-        assertTrue(programProgress(runs).week(5).passed)
+        assertTrue(programProgress(runs).week(6).passed)
     }
 
     @Test
-    fun `неделя 10 без шага`() {
-        assertEquals(10, presetWeekOf(record(runSec = 1800, walkSec = 0, rounds = 1)))
+    fun `старые параметры недель засчитываются перенумерованным неделям прогресса`() {
+        val runs = listOf(
+            record(runSec = 420, walkSec = 90, rounds = 3, startedAtMs = 100L),
+            record(runSec = 480, walkSec = 90, rounds = 3, startedAtMs = 200L),
+            record(runSec = 780, walkSec = 60, rounds = 2, startedAtMs = 300L),
+            record(runSec = 840, walkSec = 60, rounds = 2, startedAtMs = 400L),
+        )
+
+        assertEquals(listOf(6, 7, 9, 10), programProgress(runs).filter { it.completedRuns > 0 }.map { it.week })
     }
 
     @Test
-    fun `шаг при одном повторе не мешает найти неделю 10`() {
-        assertEquals(10, presetWeekOf(record(runSec = 1800, walkSec = 120, rounds = 1)))
+    fun `неделя 12 без шага`() {
+        assertEquals(12, presetWeekOf(record(runSec = 1800, walkSec = 0, rounds = 1)))
+    }
+
+    @Test
+    fun `шаг при одном повторе не мешает найти неделю 12`() {
+        assertEquals(12, presetWeekOf(record(runSec = 1800, walkSec = 120, rounds = 1)))
     }
 
     @Test
@@ -162,7 +176,7 @@ class ProgramProgressTest {
     fun `соседние параметры недель не засчитываются`() {
         // Бег недели 7 без шага: при двух повторах шаг выполняется и должен совпасть
         assertNull(presetWeekOf(record(runSec = 780, walkSec = 0, rounds = 2)))
-        // Один повтор с бегом не 30 минут не неделя 10, даже без учёта шага
+        // Один повтор с бегом не 30 минут не неделя 12, даже без учёта шага
         assertNull(presetWeekOf(record(runSec = 600, walkSec = 120, rounds = 1)))
     }
 
@@ -228,7 +242,7 @@ class ProgramProgressTest {
     fun `пустая история — неделя 1 текущая, остальные впереди, линия не закрашена`() {
         val progress = programProgress(emptyList())
         assertEquals(WeekMark.CURRENT, progress.week(1).mark)
-        assertEquals(List(9) { WeekMark.AHEAD }, progress.drop(1).map { it.mark })
+        assertEquals(List(11) { WeekMark.AHEAD }, progress.drop(1).map { it.mark })
         assertTrue(progress.none { it.lineToNextFilled })
     }
 
@@ -267,17 +281,17 @@ class ProgramProgressTest {
     }
 
     @Test
-    fun `неделя 10 с шагом при одном повторе становится текущей`() {
+    fun `неделя 12 с шагом при одном повторе становится текущей`() {
         val runs = listOf(
-            weekRecord(9, startedAtMs = 100L),
+            weekRecord(11, startedAtMs = 100L),
             record(runSec = 1800, walkSec = 120, rounds = 1, startedAtMs = 900L),
         )
-        assertEquals(10, currentProgramWeek(runs))
+        assertEquals(12, currentProgramWeek(runs))
         val progress = programProgress(runs)
-        assertEquals(WeekMark.CURRENT, progress.week(10).mark)
-        assertEquals(1, progress.week(10).completedRuns)
-        assertEquals(List(9) { WeekMark.SKIPPED }, progress.take(9).map { it.mark })
-        assertTrue(progress.take(9).all { it.lineToNextFilled })
+        assertEquals(WeekMark.CURRENT, progress.week(12).mark)
+        assertEquals(1, progress.week(12).completedRuns)
+        assertEquals(List(11) { WeekMark.SKIPPED }, progress.take(11).map { it.mark })
+        assertTrue(progress.take(11).all { it.lineToNextFilled })
     }
 
     @Test
@@ -289,7 +303,7 @@ class ProgramProgressTest {
         assertEquals(1, currentProgramWeek(runs))
         val progress = programProgress(runs)
         assertEquals(WeekMark.CURRENT, progress.week(1).mark)
-        assertEquals(List(9) { WeekMark.AHEAD }, progress.drop(1).map { it.mark })
+        assertEquals(List(11) { WeekMark.AHEAD }, progress.drop(1).map { it.mark })
     }
 
     @Test
@@ -311,12 +325,12 @@ class ProgramProgressTest {
     fun `отрезки линии`() {
         val progress = programProgress(List(4) { weekRecord(5, startedAtMs = 100L + it) } + weekRecord(3, startedAtMs = 900L))
         val segments = lineSegments(progress)
-        assertEquals(10, segments.size)
+        assertEquals(12, segments.size)
         assertEquals(LineSegments(aboveFilled = null, belowFilled = true), segments.first())
         assertEquals(LineSegments(aboveFilled = false, belowFilled = null), segments.last())
         // Верхний отрезок берёт цвет нижнего у предыдущей недели
-        (1..9).forEach { assertEquals(progress[it - 1].lineToNextFilled, segments[it].aboveFilled) }
-        (0..8).forEach { assertEquals(progress[it].lineToNextFilled, segments[it].belowFilled) }
+        (1..11).forEach { assertEquals(progress[it - 1].lineToNextFilled, segments[it].aboveFilled) }
+        (0..10).forEach { assertEquals(progress[it].lineToNextFilled, segments[it].belowFilled) }
         // Текущая неделя 3 не пройдена: от неё серый, пройденная неделя 5 закрашивает свой отрезок
         assertEquals(LineSegments(aboveFilled = true, belowFilled = false), segments[2])
         assertEquals(LineSegments(aboveFilled = false, belowFilled = true), segments[4])

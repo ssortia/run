@@ -5,7 +5,7 @@ data class PresetRowText(val title: String, val details: String, val total: Stri
 
 /**
  * Текст строки недели. [weekTitle] уже готов («Неделя 3»). Шаг без времени не показывается
- * (неделя 10). Общее время равно длительности тренировки: последний шаг в него не входит.
+ * (неделя 12). Общее время равно длительности тренировки: последний шаг в него не входит.
  */
 fun presetRowText(
     preset: WorkoutPreset,

@@ -93,11 +93,11 @@ class SettingsFormTest {
     }
 
     @Test
-    fun `неделя 10 без шага показывает шаг 0 00 и проходит проверку`() {
-        val week10 = WORKOUT_PRESETS.first { it.week == 10 }.settings
-        assertEquals("0:00", segmentTimeText(week10.walkMin, week10.walkSec))
-        assertNull(week10.validate())
-        assertEquals(10, presetWeekOf(week10))
+    fun `неделя 12 без шага показывает шаг 0 00 и проходит проверку`() {
+        val week12 = WORKOUT_PRESETS.first { it.week == 12 }.settings
+        assertEquals("0:00", segmentTimeText(week12.walkMin, week12.walkSec))
+        assertNull(week12.validate())
+        assertEquals(12, presetWeekOf(week12))
     }
 
     @Test

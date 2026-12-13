@@ -5,7 +5,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+SDK_FROM_PROPERTIES=""
+if [[ -f local.properties ]]; then
+    SDK_FROM_PROPERTIES="$(sed -n 's/^sdk\.dir=//p' local.properties | head -n 1)"
+fi
+ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-${SDK_FROM_PROPERTIES:-$HOME/Android/Sdk}}}"
 ADB="$ANDROID_HOME/platform-tools/adb"
 PACKAGE=com.ssortia.runtimer
 APK=app/build/outputs/apk/debug/app-debug.apk
@@ -19,6 +23,13 @@ case "${1:-}" in
         exit 2
         ;;
 esac
+
+# Проверка до проверки телефона: отсутствие adb не означает, что телефон не подключён.
+if [[ ! -x "$ADB" ]]; then
+    echo "Не найден adb: $ADB" >&2
+    echo "Установите Android SDK Platform-Tools или задайте ANDROID_HOME на каталог SDK." >&2
+    exit 1
+fi
 
 # Проверка до сборки: без телефона незачем ждать Gradle
 state=$("$ADB" -d get-state 2>/dev/null || true)
